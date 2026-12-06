@@ -38,6 +38,15 @@ const CLONE_MARKERS: readonly RegExp[] = [
   /\bgta\b/i,
   /\bcall of duty\b/i,
   /\bamong us\b/i,
+  /\bvampire survivors\b/i,
+  /\bstardew valley\b/i,
+  /\bhades\b/i,
+  /\bslay the spire\b/i,
+  /\bhollow knight\b/i,
+  /\bterraria\b/i,
+  /\bfactorio\b/i,
+  /\bdead cells\b/i,
+  /\bcuphead\b/i,
 ];
 
 // Words that show the replay line actually names something that changes
@@ -91,6 +100,30 @@ export function verifyGate(text: string): string[] {
     }
   }
 
+  // Every line must carry real content after its label — an empty body
+  // would otherwise slip past the more specific checks below.
+  for (let i = 0; i < 4; i++) {
+    if (lines[i].slice(labels[i].length).trim().length === 0) {
+      failures.push(`line ${i + 1} has no content after its label`);
+    }
+  }
+
+  // Placeholder text is not a pitch.
+  if (/\b(todo|lorem ipsum|xxx|tbd|placeholder)\b/i.test(text)) {
+    failures.push("entry contains placeholder text");
+  }
+
+  // The entry must be plain LF text: no carriage returns, no trailing
+  // spaces on any line, so what the judge reads is exactly what we wrote.
+  if (text.includes("\r")) {
+    failures.push("entry must not contain carriage returns");
+  }
+  for (let i = 0; i < 4; i++) {
+    if (lines[i] !== lines[i].trimEnd()) {
+      failures.push(`line ${i + 1} has trailing whitespace`);
+    }
+  }
+
   const words = countWords(text);
   if (words > 120) {
     failures.push(`entry is ${words} words, over the 120-word limit`);
@@ -131,6 +164,14 @@ export function verifyGate(text: string): string[] {
 
 function main(): void {
   const entry = buildEntry();
+
+  // Determinism guard: the entry must be byte-identical across builds,
+  // or the two graded runs could be judged on different texts.
+  if (buildEntry() !== entry) {
+    console.error("verifyGate: entry is not deterministic across builds");
+    process.exit(1);
+  }
+
   const failures = verifyGate(entry);
   if (failures.length > 0) {
     for (const failure of failures) {
